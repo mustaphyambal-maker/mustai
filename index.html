@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#090d16" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="style.css" />
+  <title>mustAi</title>
+</head>
+<body>
+  <header>
+    <h1>mustAi</h1>
+    <select id="mode" aria-label="AI Mode">
+      <option value="default">General</option>
+      <option value="tutor">Concept Tutor</option>
+      <option value="coder">Software Architect</option>
+      <option value="hw">Hardware &amp; Embedded</option>
+      <option value="science">Science Research</option>
+      <option value="critic">Red-Team Critic</option>
+      <option value="custom">Custom Persona</option>
+      <option value="chain">3-Step Chain</option>
+    </select>
+    <button id="btnChats" type="button">Chats</button>
+    <button id="btnCode" type="button">CodeRun</button>
+    <button id="btnCompEng" type="button">CompEng</button>
+    <button id="btnSciLab" type="button">SciLab</button>
+    <button id="btnCards" type="button">Cards</button>
+    <button id="btnNotes" type="button">Notes</button>
+    <button id="btnTimer" type="button">Timer</button>
+    <button id="btnPersona" type="button">Persona</button>
+    <button id="btnKeys" type="button">Keys</button>
+  </header>
+
+  <div id="status">
+    <span id="netState">Checking...</span>
+    <span id="estTokens">~0 tok</span>
+    <span id="queueCount">Queue: 0</span>
+  </div>
+
+  <section id="drawer" aria-live="polite"></section>
+  <main id="chat" aria-live="polite"></main>
+
+  <footer>
+    <div class="row">
+      <button id="btnNew" type="button">+ Chat</button>
+      <button id="btnRename" type="button">Rename</button>
+      <button id="btnTpl" type="button">Blueprints</button>
+      <button id="btnAddCard" type="button">+ Card</button>
+      <button id="btnCalc" type="button">Calc</button>
+      <button id="btnMd" type="button">.MD</button>
+      <button id="btnTxt" type="button">.TXT</button>
+      <button id="btnJson" type="button">.JSON</button>
+      <button id="btnSync" type="button">Sync</button>
+      <button id="btnRead" type="button">Read</button>
+      <button id="btnMic" type="button">Mic</button>
+    </div>
+    <div class="row">
+      <label class="file-btn" title="Attach image or code/text file">
+        +File
+        <input id="fileInput" type="file" accept="image/*,.txt,.md,.csv,.json,.js,.py,.c,.cpp,.h,.v,.sv,.html,.css,.sh" hidden />
+      </label>
+      <textarea id="prompt" placeholder="Design hardware, write software, or ask science questions..."></textarea>
+      <button id="btnSend" class="primary" type="button">Send</button>
+    </div>
+    <div id="attachmentBar" class="attachment-bar"></div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

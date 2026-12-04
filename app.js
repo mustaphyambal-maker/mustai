@@ -15,7 +15,8 @@ const MODES = {
   coder: 'Provide clean, memory-safe, production-grade code with edge-case checks and complexity trade-offs.',
   hw: 'Act as a Computer & Embedded Systems Engineer. Provide pinout tables, component BOM with resistor/capacitor values, power/voltage safety checks, and complete Arduino C++, MicroPython, or Verilog code.',
   science: 'Act as a Science & Engineering Lab Mentor. Show governing equations, SI units, assumptions, and step-by-step derivations.',
-  critic: 'Challenge assumptions, spot hardware/software failure modes, and verify logic rigorously.'
+  critic: 'Challenge assumptions, spot hardware/software failure modes, and verify logic rigorously.',
+  story: 'Write imaginative, vivid, tech-savvy answers while keeping facts clearly labeled.'
 };
 
 const BLUEPRINTS = [
@@ -61,7 +62,7 @@ def rc_cutoff(r_ohms, c_farads):
 tau_ms, fc_hz = rc_cutoff(10000, 100e-9)
 print(f"RC Tau: {tau_ms} ms | Cutoff Freq: {fc_hz} Hz")`,
   webHtml: `<div class="card"><h3>Logic Gate Tester</h3><button id="toggle">Toggle Input A: <span id="a">0</span></button><p>NOT A = <strong id="out">1</strong></p></div>`,
-  webCss: `body{font-family:sans-serif;background:#090d16;color:#f8fafc;padding:12px}.card{border:1px solid #334155;padding:12px;border-radius:8px}button{padding:6px 12px;background:#0284c7;color:#fff;border:none;border-radius:6px}`,
+  webCss: `body{font-family:sans-serif;background:#0b1120;color:#f8fafc;padding:12px}.card{border:1px solid #283548;padding:12px;border-radius:10px;background:#111827}button{padding:7px 12px;background:#0284c7;color:#fff;border:none;border-radius:8px;cursor:pointer}`,
   webJs: `let a=0;document.getElementById("toggle").onclick=()=>{a=a?0:1;document.getElementById("a").textContent=a;document.getElementById("out").textContent=a?0:1;console.log("Input A:",a,"NOT A:",a?0:1);};`
 };
 
@@ -695,7 +696,8 @@ function renderCodeRunnerDrawer() {
 
   drawer.innerHTML = `
     <div class="panel">
-      <div class="row" style="margin-bottom:6px">
+      <div class="panel-title">Code Runner (JS &amp; Web UI run offline; Python loads on demand)</div>
+      <div class="row" style="margin-bottom:8px">
         <select id="codeLangSel" aria-label="Language">
           <option value="js" ${lang === 'js' ? 'selected' : ''}>JavaScript (Offline)</option>
           <option value="web" ${lang === 'web' ? 'selected' : ''}>HTML + CSS + JS (Offline)</option>
@@ -1063,13 +1065,15 @@ function openDrawer(kind) {
     renderScienceLabDrawer();
   } else if (kind === 'keys') {
     drawer.innerHTML = `
-      <div class="grid">
-        <small>Keys stay in local browser storage on this device:</small>
-        <input id="kGemini" placeholder="Google AI Studio API Key" value="${esc(keys.gemini || '')}" />
-        <input id="kGroq" placeholder="Groq API Key" value="${esc(keys.groq || '')}" />
-        <input id="kOr" placeholder="OpenRouter API Key" value="${esc(keys.openrouter || '')}" />
-        <input id="kMistral" placeholder="Mistral API Key" value="${esc(keys.mistral || '')}" />
-        <button id="saveKeysBtn" class="primary" type="button">Save Keys</button>
+      <div class="panel">
+        <div class="panel-title">API Keys (stored locally in your browser)</div>
+        <div class="grid">
+          <input id="kGemini" placeholder="Google AI Studio API Key" value="${esc(keys.gemini || '')}" />
+          <input id="kGroq" placeholder="Groq API Key" value="${esc(keys.groq || '')}" />
+          <input id="kOr" placeholder="OpenRouter API Key" value="${esc(keys.openrouter || '')}" />
+          <input id="kMistral" placeholder="Mistral API Key" value="${esc(keys.mistral || '')}" />
+          <button id="saveKeysBtn" class="primary" type="button">Save Keys</button>
+        </div>
       </div>`;
     document.getElementById('saveKeysBtn').onclick = () => {
       keys = {
@@ -1084,9 +1088,11 @@ function openDrawer(kind) {
     };
   } else if (kind === 'persona') {
     drawer.innerHTML = `
-      <div style="font-size:12px;color:#94a3b8;margin-bottom:4px">Custom System Persona (used when AI Mode is Custom Persona)</div>
-      <textarea id="personaArea" class="notes-area">${esc(customPersona)}</textarea>
-      <button id="savePersonaBtn" class="primary" type="button">Save Persona</button>`;
+      <div class="panel">
+        <div class="panel-title">Custom Persona (used when AI Mode is Custom Persona)</div>
+        <textarea id="personaArea" class="notes-area">${esc(customPersona)}</textarea>
+        <button id="savePersonaBtn" class="primary" type="button">Save Persona</button>
+      </div>`;
     document.getElementById('savePersonaBtn').onclick = () => {
       customPersona = document.getElementById('personaArea').value.trim() || MODES.default;
       localStorage.setItem('mustai_custom_persona', customPersona);
@@ -1094,7 +1100,7 @@ function openDrawer(kind) {
       drawer.classList.remove('open');
     };
   } else if (kind === 'templates') {
-    drawer.innerHTML = `<div style="font-size:12px;color:#94a3b8;margin-bottom:6px">Tap an Engineering / Science Blueprint to insert:</div><div class="grid" id="tplList"></div>`;
+    drawer.innerHTML = `<div class="panel"><div class="panel-title">Tap a Blueprint to insert into prompt</div><div class="grid" id="tplList"></div></div>`;
     const list = document.getElementById('tplList');
     for (const t of BLUEPRINTS) {
       const btn = document.createElement('button');
@@ -1114,11 +1120,13 @@ function openDrawer(kind) {
     renderCardsDrawer();
   } else if (kind === 'notes') {
     drawer.innerHTML = `
-      <div style="font-size:12px;color:#94a3b8;margin-bottom:4px">Offline Quick Notes (auto-saved locally)</div>
-      <textarea id="quickNoteArea" class="notes-area" placeholder="Jot down circuit specs, formulas, or saved AI replies...">${esc(quickNote)}</textarea>
-      <div class="row">
-        <button id="saveNoteBtn" class="primary" type="button">Save Note</button>
-        <button id="clearNoteBtn" type="button">Clear</button>
+      <div class="panel">
+        <div class="panel-title">Offline Quick Notes (saved locally)</div>
+        <textarea id="quickNoteArea" class="notes-area" placeholder="Jot down circuit specs, formulas, or saved AI replies...">${esc(quickNote)}</textarea>
+        <div class="row">
+          <button id="saveNoteBtn" class="primary" type="button">Save Note</button>
+          <button id="clearNoteBtn" type="button">Clear</button>
+        </div>
       </div>`;
     document.getElementById('saveNoteBtn').onclick = () => {
       quickNote = document.getElementById('quickNoteArea').value;
@@ -1135,8 +1143,11 @@ function openDrawer(kind) {
     renderTimerDrawer();
   } else {
     drawer.innerHTML = `
-      <input id="searchChats" placeholder="Search chats or tags..." style="width:100%;margin-bottom:6px" />
-      <div id="chatRows"></div>`;
+      <div class="panel">
+        <div class="panel-title">Chats &amp; Folders</div>
+        <input id="searchChats" placeholder="Search chats or tags..." style="width:100%;margin-bottom:8px" />
+        <div id="chatRows"></div>
+      </div>`;
     document.getElementById('searchChats').oninput = (ev) => renderChatRows(ev.target.value);
     renderChatRows('');
   }
@@ -1145,7 +1156,7 @@ function openDrawer(kind) {
 function renderCardsDrawer() {
   const drawer = document.getElementById('drawer');
   if (!cards.length) {
-    drawer.innerHTML = `<p>No offline flashcards yet. Tap <strong>+Card</strong> on any AI reply or use <strong>+ Card</strong> below.</p>`;
+    drawer.innerHTML = `<div class="panel"><p>No offline flashcards yet. Tap <strong>+Card</strong> on any AI reply or use <strong>+ Card</strong> below.</p></div>`;
     return;
   }
   if (cardIndex >= cards.length) cardIndex = 0;

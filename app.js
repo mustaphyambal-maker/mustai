@@ -62,7 +62,7 @@ def rc_cutoff(r_ohms, c_farads):
 tau_ms, fc_hz = rc_cutoff(10000, 100e-9)
 print(f"RC Tau: {tau_ms} ms | Cutoff Freq: {fc_hz} Hz")`,
   webHtml: `<div class="card"><h3>Logic Gate Tester</h3><button id="toggle">Toggle Input A: <span id="a">0</span></button><p>NOT A = <strong id="out">1</strong></p></div>`,
-  webCss: `body{font-family:sans-serif;background:#090e1a;color:#f8fafc;padding:12px}.card{border:1px solid #273654;padding:12px;border-radius:12px;background:#131c31}button{padding:7px 12px;background:#0284c7;color:#fff;border:none;border-radius:8px;cursor:pointer}`,
+  webCss: `body{font-family:sans-serif;background:#080d18;color:#f8fafc;padding:12px}.card{border:1px solid rgba(148,163,184,0.2);padding:12px;border-radius:14px;background:#131e34}button{padding:7px 12px;background:#0284c7;color:#fff;border:none;border-radius:8px;cursor:pointer}`,
   webJs: `let a=0;document.getElementById("toggle").onclick=()=>{a=a?0:1;document.getElementById("a").textContent=a;document.getElementById("out").textContent=a?0:1;console.log("Input A:",a,"NOT A:",a?0:1);};`
 };
 
@@ -220,29 +220,16 @@ function sendSnippetToCodeRun(text) {
     codeState.js = extracted.code;
   }
   localStorage.setItem('mustai_code_v6', JSON.stringify(codeState));
-  const drawer = document.getElementById('drawer');
-  drawer.dataset.kind = 'code';
-  drawer.classList.add('open');
-  renderCodeRunnerDrawer();
+  openDrawer('code', true);
 }
 
 function renderWelcomeCard(box) {
   const card = document.createElement('div');
   card.className = 'welcome-card';
   card.innerHTML = `
-    <h2>Ready to build, test, and explore</h2>
-    <p>Run JS or HTML/CSS/JS offline in <strong>CodeRun</strong>, use <strong>CompEng</strong> &amp; <strong>SciLab</strong> calculators, or add your free API key under <strong>API Keys</strong> to chat.</p>
-    <div class="welcome-chips">
-      <button type="button" id="wCodeBtn">Open CodeRun</button>
-      <button type="button" id="wCompBtn">CompEng Lab</button>
-      <button type="button" id="wSciBtn">Science Lab</button>
-      <button type="button" id="wKeysBtn" class="pill-accent">Add API Key</button>
-    </div>`;
+    <h2>mustAi Engineering &amp; Science Studio</h2>
+    <p>Tap <strong>&#9776; Menu</strong> in the top right for CodeRun, CompEng, SciLab, Blueprints, Notes, Cards, Timer, and API Keys.</p>`;
   box.appendChild(card);
-  document.getElementById('wCodeBtn').onclick = () => openDrawer('code');
-  document.getElementById('wCompBtn').onclick = () => openDrawer('compeng');
-  document.getElementById('wSciBtn').onclick = () => openDrawer('scilab');
-  document.getElementById('wKeysBtn').onclick = () => openDrawer('keys');
 }
 
 function renderChat() {
@@ -545,7 +532,7 @@ async function requestWithFallback(chat, promptText, sysInstruction, imagePart) 
   }
 
   if (!attempts.length) {
-    return { ok: false, error: 'Tap API Keys above and add at least one free API key to send requests.' };
+    return { ok: false, error: 'Open Menu -> API Keys and add at least one free API key to send requests.' };
   }
 
   for (const step of attempts) {
@@ -720,8 +707,11 @@ function renderCodeRunnerDrawer() {
 
   drawer.innerHTML = `
     <div class="panel">
-      <div class="panel-title">Code Runner (JS &amp; Web UI offline; Python loads on demand)</div>
-      <div class="row" style="margin-bottom:8px;flex-wrap:wrap">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <span class="panel-title" style="margin:0">Code Runner</span>
+        <button id="backToMenuBtn" class="mini-btn" type="button">Menu</button>
+      </div>
+      <div class="row" style="margin-bottom:8px">
         <select id="codeLangSel" aria-label="Language">
           <option value="js" ${lang === 'js' ? 'selected' : ''}>JavaScript (Offline)</option>
           <option value="web" ${lang === 'web' ? 'selected' : ''}>HTML + CSS + JS (Offline)</option>
@@ -735,6 +725,8 @@ function renderCodeRunnerDrawer() {
       <div id="frameSlot"></div>
       <div id="sandboxConsole" class="mono-out">${esc(consoleLogs.join('\n') || 'Console ready')}</div>
     </div>`;
+
+  document.getElementById('backToMenuBtn').onclick = () => openDrawer('menu', true);
 
   const persistCurrentEditors = () => {
     if (lang === 'js') {
@@ -793,9 +785,13 @@ function renderCodeRunnerDrawer() {
 function renderCompEngDrawer() {
   const drawer = document.getElementById('drawer');
   drawer.innerHTML = `
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <span class="panel-title" style="margin:0">Computer Engineering Lab</span>
+      <button id="backToMenuBtn" class="mini-btn" type="button">Menu</button>
+    </div>
     <div class="panel">
       <div class="panel-title">1. Circuit Lab: Ohm's Law &amp; Voltage Divider</div>
-      <div class="row" style="margin-bottom:6px;flex-wrap:wrap">
+      <div class="row" style="margin-bottom:6px">
         <input id="ceVin" type="number" step="any" placeholder="Vin (V)" value="5" />
         <input id="ceR1" type="number" step="any" placeholder="R1 (Ω)" value="1000" />
         <input id="ceR2" type="number" step="any" placeholder="R2 (Ω)" value="2000" />
@@ -806,7 +802,7 @@ function renderCompEngDrawer() {
 
     <div class="panel">
       <div class="panel-title">2. RC Filter / Timing Lab (τ = R·C, f_c)</div>
-      <div class="row" style="margin-bottom:6px;flex-wrap:wrap">
+      <div class="row" style="margin-bottom:6px">
         <input id="ceRcR" type="number" step="any" placeholder="R (Ω)" value="10000" />
         <input id="ceRcC" type="number" step="any" placeholder="C (µF)" value="0.1" />
         <button id="ceRcBtn" class="primary" type="button">Compute</button>
@@ -816,7 +812,7 @@ function renderCompEngDrawer() {
 
     <div class="panel">
       <div class="panel-title">3. Digital Logic &amp; Bitwise / Base Lab</div>
-      <div class="row" style="margin-bottom:6px;flex-wrap:wrap">
+      <div class="row" style="margin-bottom:6px">
         <select id="ceGateSel">
           <option value="AND">AND</option>
           <option value="OR">OR</option>
@@ -830,6 +826,8 @@ function renderCompEngDrawer() {
       </div>
       <div id="ceLogicOut" class="mono-out">Ready</div>
     </div>`;
+
+  document.getElementById('backToMenuBtn').onclick = () => openDrawer('menu', true);
 
   document.getElementById('ceCircuitBtn').onclick = () => {
     const vin = parseFloat(document.getElementById('ceVin').value);
@@ -909,9 +907,13 @@ function parseChemicalFormula(formula) {
 function renderScienceLabDrawer() {
   const drawer = document.getElementById('drawer');
   drawer.innerHTML = `
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <span class="panel-title" style="margin:0">Science Lab</span>
+      <button id="backToMenuBtn" class="mini-btn" type="button">Menu</button>
+    </div>
     <div class="panel">
       <div class="panel-title">1. Physics Lab: Kinematics (v = u + at, s = ut + ½at²)</div>
-      <div class="row" style="margin-bottom:6px;flex-wrap:wrap">
+      <div class="row" style="margin-bottom:6px">
         <input id="phyU" type="number" step="any" placeholder="u (m/s)" value="0" />
         <input id="phyA" type="number" step="any" placeholder="a (m/s²)" value="9.81" />
         <input id="phyT" type="number" step="any" placeholder="t (s)" value="3" />
@@ -922,7 +924,7 @@ function renderScienceLabDrawer() {
 
     <div class="panel">
       <div class="panel-title">2. Chemistry Lab: Molar Mass Parser (e.g. H2SO4, C6H12O6)</div>
-      <div class="row" style="margin-bottom:6px;flex-wrap:wrap">
+      <div class="row" style="margin-bottom:6px">
         <input id="chemFormula" placeholder="Formula (e.g. H2O)" value="C6H12O6" style="flex:1" />
         <input id="chemGrams" type="number" step="any" placeholder="Mass (g)" value="18" />
         <button id="chemBtn" class="primary" type="button">Calculate</button>
@@ -932,12 +934,14 @@ function renderScienceLabDrawer() {
 
     <div class="panel">
       <div class="panel-title">3. Biology Lab: DNA Complement &amp; mRNA Transcription</div>
-      <div class="row" style="margin-bottom:6px;flex-wrap:wrap">
+      <div class="row" style="margin-bottom:6px">
         <input id="bioDna" placeholder="DNA template (A,T,C,G)" value="TACGGTATGCAT" style="flex:1" />
         <button id="bioBtn" class="primary" type="button">Transcribe</button>
       </div>
       <div id="bioOut" class="mono-out">Enter 3'→5' DNA template bases</div>
     </div>`;
+
+  document.getElementById('backToMenuBtn').onclick = () => openDrawer('menu', true);
 
   document.getElementById('phyBtn').onclick = () => {
     const u = parseFloat(document.getElementById('phyU').value);
@@ -1048,6 +1052,10 @@ function renderTimerDrawer() {
   const drawer = document.getElementById('drawer');
   if (!drawer.classList.contains('open') || drawer.dataset.kind !== 'timer') return;
   drawer.innerHTML = `
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <span class="panel-title" style="margin:0">Focus Timer</span>
+      <button id="backToMenuBtn" class="mini-btn" type="button">Menu</button>
+    </div>
     <div class="timer-box">
       <div class="timer-phase">${POMODORO_MODES[pomoPhase].label} • Completed: ${pomoCompleted}</div>
       <div class="timer-clock">${formatClock(pomoRemaining)}</div>
@@ -1056,11 +1064,12 @@ function renderTimerDrawer() {
         <button id="pomoResetBtn" type="button">Reset</button>
       </div>
     </div>
-    <div class="row" style="flex-wrap:wrap">
+    <div class="row">
       <button id="pomoFocusBtn" type="button">25m Focus</button>
       <button id="pomoShortBtn" type="button">5m Break</button>
       <button id="pomoLongBtn" type="button">15m Long</button>
     </div>`;
+  document.getElementById('backToMenuBtn').onclick = () => openDrawer('menu', true);
   document.getElementById('pomoToggleBtn').onclick = () => (pomoRunning ? (stopPomo(), renderTimerDrawer()) : startPomo());
   document.getElementById('pomoResetBtn').onclick = resetPomo;
   document.getElementById('pomoFocusBtn').onclick = () => setPomoPhase('focus');
@@ -1068,18 +1077,107 @@ function renderTimerDrawer() {
   document.getElementById('pomoLongBtn').onclick = () => setPomoPhase('long');
 }
 
-function openDrawer(kind) {
+function renderMainMenuDrawer() {
   const drawer = document.getElementById('drawer');
-  if (drawer.dataset.kind === kind && drawer.classList.contains('open')) {
-    drawer.innerHTML = '';
-    drawer.classList.remove('open');
+  drawer.innerHTML = `
+    <div class="menu-section">
+      <div class="menu-section-title">Labs &amp; Studios</div>
+      <div class="menu-grid">
+        <button id="mCode" class="primary" type="button">CodeRun</button>
+        <button id="mCompEng" type="button">CompEng</button>
+        <button id="mSciLab" type="button">SciLab</button>
+        <button id="mTpl" type="button">Blueprints</button>
+        <button id="mNotes" type="button">Notes</button>
+        <button id="mCards" type="button">Cards</button>
+      </div>
+    </div>
+
+    <div class="menu-section">
+      <div class="menu-section-title">Chat &amp; Study</div>
+      <div class="menu-grid">
+        <button id="mChats" type="button">Chats</button>
+        <button id="mNew" type="button">+ Chat</button>
+        <button id="mRename" type="button">Rename</button>
+        <button id="mAddCard" type="button">+ Card</button>
+        <button id="mCalc" type="button">Calc</button>
+        <button id="mTimer" type="button">Timer</button>
+      </div>
+    </div>
+
+    <div class="menu-section">
+      <div class="menu-section-title">Export, Voice &amp; Settings</div>
+      <div class="menu-grid">
+        <button id="mMd" type="button">.MD</button>
+        <button id="mTxt" type="button">.TXT</button>
+        <button id="mJson" type="button">.JSON</button>
+        <button id="mSync" type="button">Sync</button>
+        <button id="mRead" type="button">Read</button>
+        <button id="mMic" type="button">Mic</button>
+        <button id="mPersona" type="button">Persona</button>
+        <button id="mKeys" type="button">API Keys</button>
+      </div>
+    </div>`;
+
+  document.getElementById('mCode').onclick = () => openDrawer('code', true);
+  document.getElementById('mCompEng').onclick = () => openDrawer('compeng', true);
+  document.getElementById('mSciLab').onclick = () => openDrawer('scilab', true);
+  document.getElementById('mTpl').onclick = () => openDrawer('templates', true);
+  document.getElementById('mNotes').onclick = () => openDrawer('notes', true);
+  document.getElementById('mCards').onclick = () => openDrawer('cards', true);
+  document.getElementById('mChats').onclick = () => openDrawer('chats', true);
+  document.getElementById('mNew').onclick = () => {
+    const tag = prompt('Tag/Folder:', 'General') || 'General';
+    createChat(tag);
+    closeDrawer();
+  };
+  document.getElementById('mRename').onclick = () => {
+    renameActiveChat();
+    closeDrawer();
+  };
+  document.getElementById('mAddCard').onclick = () => {
+    const front = prompt('Flashcard Front (Question/Term):');
+    if (!front) return;
+    const back = prompt('Flashcard Back (Answer/Definition):');
+    if (!back) return;
+    addFlashcard(front, back);
+  };
+  document.getElementById('mCalc').onclick = () => {
+    runOfflineCalc();
+    closeDrawer();
+  };
+  document.getElementById('mTimer').onclick = () => openDrawer('timer', true);
+  document.getElementById('mMd').onclick = () => exportChat('md');
+  document.getElementById('mTxt').onclick = () => exportChat('txt');
+  document.getElementById('mJson').onclick = () => exportChat('json');
+  document.getElementById('mSync').onclick = syncQueue;
+  document.getElementById('mRead').onclick = readLastAi;
+  document.getElementById('mMic').onclick = () => {
+    closeDrawer();
+    startVoiceInput();
+  };
+  document.getElementById('mPersona').onclick = () => openDrawer('persona', true);
+  document.getElementById('mKeys').onclick = () => openDrawer('keys', true);
+}
+
+function closeDrawer() {
+  const drawer = document.getElementById('drawer');
+  drawer.innerHTML = '';
+  drawer.classList.remove('open');
+}
+
+function openDrawer(kind, forceOpen = false) {
+  const drawer = document.getElementById('drawer');
+  if (!forceOpen && drawer.dataset.kind === kind && drawer.classList.contains('open')) {
+    closeDrawer();
     return;
   }
   drawer.innerHTML = '';
   drawer.dataset.kind = kind;
   drawer.classList.add('open');
 
-  if (kind === 'code') {
+  if (kind === 'menu') {
+    renderMainMenuDrawer();
+  } else if (kind === 'code') {
     renderCodeRunnerDrawer();
   } else if (kind === 'compeng') {
     renderCompEngDrawer();
@@ -1088,7 +1186,10 @@ function openDrawer(kind) {
   } else if (kind === 'keys') {
     drawer.innerHTML = `
       <div class="panel">
-        <div class="panel-title">API Keys (stored locally in your browser)</div>
+        <div class="row" style="justify-content:space-between;margin-bottom:8px">
+          <span class="panel-title" style="margin:0">API Keys (stored locally)</span>
+          <button id="backToMenuBtn" class="mini-btn" type="button">Menu</button>
+        </div>
         <div class="grid">
           <input id="kGemini" placeholder="Google AI Studio API Key" value="${esc(keys.gemini || '')}" />
           <input id="kGroq" placeholder="Groq API Key" value="${esc(keys.groq || '')}" />
@@ -1097,6 +1198,7 @@ function openDrawer(kind) {
           <button id="saveKeysBtn" class="primary" type="button">Save Keys</button>
         </div>
       </div>`;
+    document.getElementById('backToMenuBtn').onclick = () => openDrawer('menu', true);
     document.getElementById('saveKeysBtn').onclick = () => {
       keys = {
         gemini: document.getElementById('kGemini').value.trim(),
@@ -1105,24 +1207,34 @@ function openDrawer(kind) {
         mistral: document.getElementById('kMistral').value.trim()
       };
       localStorage.setItem('mustai_keys', JSON.stringify(keys));
-      drawer.innerHTML = '';
-      drawer.classList.remove('open');
+      closeDrawer();
     };
   } else if (kind === 'persona') {
     drawer.innerHTML = `
       <div class="panel">
-        <div class="panel-title">Custom Persona (used when AI Mode is Custom Persona)</div>
+        <div class="row" style="justify-content:space-between;margin-bottom:8px">
+          <span class="panel-title" style="margin:0">Custom Persona</span>
+          <button id="backToMenuBtn" class="mini-btn" type="button">Menu</button>
+        </div>
         <textarea id="personaArea" class="notes-area">${esc(customPersona)}</textarea>
         <button id="savePersonaBtn" class="primary" type="button">Save Persona</button>
       </div>`;
+    document.getElementById('backToMenuBtn').onclick = () => openDrawer('menu', true);
     document.getElementById('savePersonaBtn').onclick = () => {
       customPersona = document.getElementById('personaArea').value.trim() || MODES.default;
       localStorage.setItem('mustai_custom_persona', customPersona);
-      drawer.innerHTML = '';
-      drawer.classList.remove('open');
+      closeDrawer();
     };
   } else if (kind === 'templates') {
-    drawer.innerHTML = `<div class="panel"><div class="panel-title">Tap a Blueprint to insert into prompt</div><div class="grid" id="tplList"></div></div>`;
+    drawer.innerHTML = `
+      <div class="panel">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px">
+          <span class="panel-title" style="margin:0">Blueprints</span>
+          <button id="backToMenuBtn" class="mini-btn" type="button">Menu</button>
+        </div>
+        <div class="grid" id="tplList"></div>
+      </div>`;
+    document.getElementById('backToMenuBtn').onclick = () => openDrawer('menu', true);
     const list = document.getElementById('tplList');
     for (const t of BLUEPRINTS) {
       const btn = document.createElement('button');
@@ -1133,8 +1245,7 @@ function openDrawer(kind) {
         box.value = t.text + box.value;
         box.focus();
         updateTokenEstimate();
-        drawer.innerHTML = '';
-        drawer.classList.remove('open');
+        closeDrawer();
       };
       list.appendChild(btn);
     }
@@ -1143,18 +1254,21 @@ function openDrawer(kind) {
   } else if (kind === 'notes') {
     drawer.innerHTML = `
       <div class="panel">
-        <div class="panel-title">Offline Quick Notes (saved locally)</div>
+        <div class="row" style="justify-content:space-between;margin-bottom:8px">
+          <span class="panel-title" style="margin:0">Offline Quick Notes</span>
+          <button id="backToMenuBtn" class="mini-btn" type="button">Menu</button>
+        </div>
         <textarea id="quickNoteArea" class="notes-area" placeholder="Jot down circuit specs, formulas, or saved AI replies...">${esc(quickNote)}</textarea>
         <div class="row">
           <button id="saveNoteBtn" class="primary" type="button">Save Note</button>
           <button id="clearNoteBtn" type="button">Clear</button>
         </div>
       </div>`;
+    document.getElementById('backToMenuBtn').onclick = () => openDrawer('menu', true);
     document.getElementById('saveNoteBtn').onclick = () => {
       quickNote = document.getElementById('quickNoteArea').value;
       localStorage.setItem('mustai_quick_note', quickNote);
-      drawer.innerHTML = '';
-      drawer.classList.remove('open');
+      closeDrawer();
     };
     document.getElementById('clearNoteBtn').onclick = () => {
       quickNote = '';
@@ -1166,10 +1280,14 @@ function openDrawer(kind) {
   } else {
     drawer.innerHTML = `
       <div class="panel">
-        <div class="panel-title">Chats &amp; Folders</div>
+        <div class="row" style="justify-content:space-between;margin-bottom:8px">
+          <span class="panel-title" style="margin:0">Chats &amp; Folders</span>
+          <button id="backToMenuBtn" class="mini-btn" type="button">Menu</button>
+        </div>
         <input id="searchChats" placeholder="Search chats or tags..." style="width:100%;margin-bottom:8px" />
         <div id="chatRows"></div>
       </div>`;
+    document.getElementById('backToMenuBtn').onclick = () => openDrawer('menu', true);
     document.getElementById('searchChats').oninput = (ev) => renderChatRows(ev.target.value);
     renderChatRows('');
   }
@@ -1178,12 +1296,24 @@ function openDrawer(kind) {
 function renderCardsDrawer() {
   const drawer = document.getElementById('drawer');
   if (!cards.length) {
-    drawer.innerHTML = `<div class="panel"><p>No offline flashcards yet. Tap <strong>+Card</strong> on any AI reply or use <strong>+ Card</strong> below.</p></div>`;
+    drawer.innerHTML = `
+      <div class="panel">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px">
+          <span class="panel-title" style="margin:0">Flashcards</span>
+          <button id="backToMenuBtn" class="mini-btn" type="button">Menu</button>
+        </div>
+        <p>No offline flashcards yet. Tap <strong>+Card</strong> on any AI reply or <strong>+ Card</strong> in Menu.</p>
+      </div>`;
+    document.getElementById('backToMenuBtn').onclick = () => openDrawer('menu', true);
     return;
   }
   if (cardIndex >= cards.length) cardIndex = 0;
   const card = cards[cardIndex];
   drawer.innerHTML = `
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <span class="panel-title" style="margin:0">Flashcards</span>
+      <button id="backToMenuBtn" class="mini-btn" type="button">Menu</button>
+    </div>
     <div class="flashcard">
       <div style="font-size:11px;color:#94a3b8;margin-bottom:4px">Card ${cardIndex + 1} of ${cards.length} (${showCardBack ? 'Answer' : 'Prompt'})</div>
       <div>${esc(showCardBack ? card.back : card.front)}</div>
@@ -1194,6 +1324,7 @@ function renderCardsDrawer() {
       <button id="nextCardBtn" type="button">Next</button>
       <button id="delCardBtn" type="button">Delete</button>
     </div>`;
+  document.getElementById('backToMenuBtn').onclick = () => openDrawer('menu', true);
   document.getElementById('flipCardBtn').onclick = () => { showCardBack = !showCardBack; renderCardsDrawer(); };
   document.getElementById('prevCardBtn').onclick = () => { showCardBack = false; cardIndex = (cardIndex - 1 + cards.length) % cards.length; renderCardsDrawer(); };
   document.getElementById('nextCardBtn').onclick = () => { showCardBack = false; cardIndex = (cardIndex + 1) % cards.length; renderCardsDrawer(); };
@@ -1226,8 +1357,7 @@ function renderChatRows(query) {
       currentChatId = c.id;
       showAllInChat = false;
       renderChat();
-      document.getElementById('drawer').innerHTML = '';
-      document.getElementById('drawer').classList.remove('open');
+      closeDrawer();
     };
 
     const pinBtn = document.createElement('button');
@@ -1320,35 +1450,7 @@ function syncNetStatus() {
 }
 
 document.getElementById('prompt').addEventListener('input', updateTokenEstimate);
-document.getElementById('btnChats').onclick = () => openDrawer('chats');
-document.getElementById('btnCode').onclick = () => openDrawer('code');
-document.getElementById('btnCompEng').onclick = () => openDrawer('compeng');
-document.getElementById('btnSciLab').onclick = () => openDrawer('scilab');
-document.getElementById('btnCards').onclick = () => openDrawer('cards');
-document.getElementById('btnNotes').onclick = () => openDrawer('notes');
-document.getElementById('btnTimer').onclick = () => openDrawer('timer');
-document.getElementById('btnPersona').onclick = () => openDrawer('persona');
-document.getElementById('btnKeys').onclick = () => openDrawer('keys');
-document.getElementById('btnTpl').onclick = () => openDrawer('templates');
-document.getElementById('btnNew').onclick = () => {
-  const tag = prompt('Tag/Folder:', 'General') || 'General';
-  createChat(tag);
-};
-document.getElementById('btnRename').onclick = renameActiveChat;
-document.getElementById('btnAddCard').onclick = () => {
-  const front = prompt('Flashcard Front (Question/Term):');
-  if (!front) return;
-  const back = prompt('Flashcard Back (Answer/Definition):');
-  if (!back) return;
-  addFlashcard(front, back);
-};
-document.getElementById('btnCalc').onclick = runOfflineCalc;
-document.getElementById('btnMd').onclick = () => exportChat('md');
-document.getElementById('btnTxt').onclick = () => exportChat('txt');
-document.getElementById('btnJson').onclick = () => exportChat('json');
-document.getElementById('btnSync').onclick = syncQueue;
-document.getElementById('btnRead').onclick = readLastAi;
-document.getElementById('btnMic').onclick = startVoiceInput;
+document.getElementById('btnMenu').onclick = () => openDrawer('menu');
 document.getElementById('btnSend').onclick = sendMessage;
 
 window.addEventListener('online', syncNetStatus);

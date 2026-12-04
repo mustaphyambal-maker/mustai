@@ -3,21 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#090e1a" />
+  <meta name="theme-color" content="#080d18" />
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="style.css" />
   <title>mustAi</title>
 </head>
 <body>
   <header class="topbar">
-    <div class="brand-row">
-      <div class="brand">
-        <span class="brand-mark" aria-hidden="true"></span>
-        <div>
-          <h1>mustAi</h1>
-          <p class="subtitle">Engineering &amp; Science Studio</p>
-        </div>
-      </div>
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <h1>mustAi</h1>
+    </div>
+
+    <div class="header-right">
       <select id="mode" class="mode-select" aria-label="AI Mode">
         <option value="default">General</option>
         <option value="tutor">Concept Tutor</option>
@@ -29,19 +27,8 @@
         <option value="custom">Custom Persona</option>
         <option value="chain">3-Step Chain</option>
       </select>
+      <button id="btnMenu" class="menu-btn" type="button" aria-label="Open Menu">&#9776; Menu</button>
     </div>
-
-    <nav class="tool-strip" aria-label="Labs and Tools">
-      <button id="btnChats" type="button">Chats</button>
-      <button id="btnCode" type="button">CodeRun</button>
-      <button id="btnCompEng" type="button">CompEng</button>
-      <button id="btnSciLab" type="button">SciLab</button>
-      <button id="btnCards" type="button">Cards</button>
-      <button id="btnNotes" type="button">Notes</button>
-      <button id="btnTimer" type="button">Timer</button>
-      <button id="btnPersona" type="button">Persona</button>
-      <button id="btnKeys" type="button" class="pill-accent">API Keys</button>
-    </nav>
   </header>
 
   <div id="status" class="status-bar">
@@ -54,26 +41,12 @@
   <main id="chat" class="chat-stream" aria-live="polite"></main>
 
   <footer class="composer">
-    <div class="action-strip">
-      <button id="btnNew" type="button">+ Chat</button>
-      <button id="btnRename" type="button">Rename</button>
-      <button id="btnTpl" type="button">Blueprints</button>
-      <button id="btnAddCard" type="button">+ Card</button>
-      <button id="btnCalc" type="button">Calc</button>
-      <button id="btnMd" type="button">.MD</button>
-      <button id="btnTxt" type="button">.TXT</button>
-      <button id="btnJson" type="button">.JSON</button>
-      <button id="btnSync" type="button">Sync</button>
-      <button id="btnRead" type="button">Read</button>
-      <button id="btnMic" type="button">Mic</button>
-    </div>
-
     <div class="input-row">
       <label class="file-btn" title="Attach image or code/text file">
         +File
         <input id="fileInput" type="file" accept="image/*,.txt,.md,.csv,.json,.js,.py,.c,.cpp,.h,.v,.sv,.html,.css,.sh" hidden />
       </label>
-      <textarea id="prompt" rows="2" placeholder="Ask mustAi anything..."></textarea>
+      <textarea id="prompt" rows="2" placeholder="Message mustAi..."></textarea>
       <button id="btnSend" class="primary send-btn" type="button">Send</button>
     </div>
     <div id="attachmentBar" class="attachment-bar"></div>

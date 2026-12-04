@@ -62,7 +62,7 @@ def rc_cutoff(r_ohms, c_farads):
 tau_ms, fc_hz = rc_cutoff(10000, 100e-9)
 print(f"RC Tau: {tau_ms} ms | Cutoff Freq: {fc_hz} Hz")`,
   webHtml: `<div class="card"><h3>Logic Gate Tester</h3><button id="toggle">Toggle Input A: <span id="a">0</span></button><p>NOT A = <strong id="out">1</strong></p></div>`,
-  webCss: `body{font-family:sans-serif;background:#0b1120;color:#f8fafc;padding:12px}.card{border:1px solid #283548;padding:12px;border-radius:10px;background:#111827}button{padding:7px 12px;background:#0284c7;color:#fff;border:none;border-radius:8px;cursor:pointer}`,
+  webCss: `body{font-family:sans-serif;background:#090e1a;color:#f8fafc;padding:12px}.card{border:1px solid #273654;padding:12px;border-radius:12px;background:#131c31}button{padding:7px 12px;background:#0284c7;color:#fff;border:none;border-radius:8px;cursor:pointer}`,
   webJs: `let a=0;document.getElementById("toggle").onclick=()=>{a=a?0:1;document.getElementById("a").textContent=a;document.getElementById("out").textContent=a?0:1;console.log("Input A:",a,"NOT A:",a?0:1);};`
 };
 
@@ -226,11 +226,36 @@ function sendSnippetToCodeRun(text) {
   renderCodeRunnerDrawer();
 }
 
+function renderWelcomeCard(box) {
+  const card = document.createElement('div');
+  card.className = 'welcome-card';
+  card.innerHTML = `
+    <h2>Ready to build, test, and explore</h2>
+    <p>Run JS or HTML/CSS/JS offline in <strong>CodeRun</strong>, use <strong>CompEng</strong> &amp; <strong>SciLab</strong> calculators, or add your free API key under <strong>API Keys</strong> to chat.</p>
+    <div class="welcome-chips">
+      <button type="button" id="wCodeBtn">Open CodeRun</button>
+      <button type="button" id="wCompBtn">CompEng Lab</button>
+      <button type="button" id="wSciBtn">Science Lab</button>
+      <button type="button" id="wKeysBtn" class="pill-accent">Add API Key</button>
+    </div>`;
+  box.appendChild(card);
+  document.getElementById('wCodeBtn').onclick = () => openDrawer('code');
+  document.getElementById('wCompBtn').onclick = () => openDrawer('compeng');
+  document.getElementById('wSciBtn').onclick = () => openDrawer('scilab');
+  document.getElementById('wKeysBtn').onclick = () => openDrawer('keys');
+}
+
 function renderChat() {
   const box = document.getElementById('chat');
   const chat = activeChat();
   box.innerHTML = '';
   if (!chat) return;
+
+  if (!chat.messages.length) {
+    renderWelcomeCard(box);
+    updateTokenEstimate();
+    return;
+  }
 
   const hiddenCount = Math.max(0, chat.messages.length - DOM_WINDOW_SIZE);
   if (!showAllInChat && hiddenCount > 0) {
@@ -520,7 +545,7 @@ async function requestWithFallback(chat, promptText, sysInstruction, imagePart) 
   }
 
   if (!attempts.length) {
-    return { ok: false, error: 'Tap Keys above and add at least one free API key to send requests.' };
+    return { ok: false, error: 'Tap API Keys above and add at least one free API key to send requests.' };
   }
 
   for (const step of attempts) {
@@ -622,7 +647,6 @@ function updateQueueCount() {
   };
 }
 
-// --- Multi-Language CodeRun (JS Offline, Web UI Offline, On-Demand Python) ---
 function runSandboxedFrame(html, css, js) {
   const slot = document.getElementById('frameSlot');
   if (!slot) return;
@@ -696,8 +720,8 @@ function renderCodeRunnerDrawer() {
 
   drawer.innerHTML = `
     <div class="panel">
-      <div class="panel-title">Code Runner (JS &amp; Web UI run offline; Python loads on demand)</div>
-      <div class="row" style="margin-bottom:8px">
+      <div class="panel-title">Code Runner (JS &amp; Web UI offline; Python loads on demand)</div>
+      <div class="row" style="margin-bottom:8px;flex-wrap:wrap">
         <select id="codeLangSel" aria-label="Language">
           <option value="js" ${lang === 'js' ? 'selected' : ''}>JavaScript (Offline)</option>
           <option value="web" ${lang === 'web' ? 'selected' : ''}>HTML + CSS + JS (Offline)</option>
@@ -766,13 +790,12 @@ function renderCodeRunnerDrawer() {
   };
 }
 
-// --- Computer Engineering Lab ---
 function renderCompEngDrawer() {
   const drawer = document.getElementById('drawer');
   drawer.innerHTML = `
     <div class="panel">
       <div class="panel-title">1. Circuit Lab: Ohm's Law &amp; Voltage Divider</div>
-      <div class="row" style="margin-bottom:6px">
+      <div class="row" style="margin-bottom:6px;flex-wrap:wrap">
         <input id="ceVin" type="number" step="any" placeholder="Vin (V)" value="5" />
         <input id="ceR1" type="number" step="any" placeholder="R1 (Ω)" value="1000" />
         <input id="ceR2" type="number" step="any" placeholder="R2 (Ω)" value="2000" />
@@ -783,7 +806,7 @@ function renderCompEngDrawer() {
 
     <div class="panel">
       <div class="panel-title">2. RC Filter / Timing Lab (τ = R·C, f_c)</div>
-      <div class="row" style="margin-bottom:6px">
+      <div class="row" style="margin-bottom:6px;flex-wrap:wrap">
         <input id="ceRcR" type="number" step="any" placeholder="R (Ω)" value="10000" />
         <input id="ceRcC" type="number" step="any" placeholder="C (µF)" value="0.1" />
         <button id="ceRcBtn" class="primary" type="button">Compute</button>
@@ -793,7 +816,7 @@ function renderCompEngDrawer() {
 
     <div class="panel">
       <div class="panel-title">3. Digital Logic &amp; Bitwise / Base Lab</div>
-      <div class="row" style="margin-bottom:6px">
+      <div class="row" style="margin-bottom:6px;flex-wrap:wrap">
         <select id="ceGateSel">
           <option value="AND">AND</option>
           <option value="OR">OR</option>
@@ -868,7 +891,6 @@ function renderCompEngDrawer() {
   };
 }
 
-// --- Science Labs (Physics, Chemistry, Biology) ---
 function parseChemicalFormula(formula) {
   const clean = formula.replace(/\s+/g, '');
   if (!clean || !/^([A-Z][a-z]?\d*)+$/.test(clean)) return null;
@@ -889,7 +911,7 @@ function renderScienceLabDrawer() {
   drawer.innerHTML = `
     <div class="panel">
       <div class="panel-title">1. Physics Lab: Kinematics (v = u + at, s = ut + ½at²)</div>
-      <div class="row" style="margin-bottom:6px">
+      <div class="row" style="margin-bottom:6px;flex-wrap:wrap">
         <input id="phyU" type="number" step="any" placeholder="u (m/s)" value="0" />
         <input id="phyA" type="number" step="any" placeholder="a (m/s²)" value="9.81" />
         <input id="phyT" type="number" step="any" placeholder="t (s)" value="3" />
@@ -900,7 +922,7 @@ function renderScienceLabDrawer() {
 
     <div class="panel">
       <div class="panel-title">2. Chemistry Lab: Molar Mass Parser (e.g. H2SO4, C6H12O6)</div>
-      <div class="row" style="margin-bottom:6px">
+      <div class="row" style="margin-bottom:6px;flex-wrap:wrap">
         <input id="chemFormula" placeholder="Formula (e.g. H2O)" value="C6H12O6" style="flex:1" />
         <input id="chemGrams" type="number" step="any" placeholder="Mass (g)" value="18" />
         <button id="chemBtn" class="primary" type="button">Calculate</button>
@@ -910,7 +932,7 @@ function renderScienceLabDrawer() {
 
     <div class="panel">
       <div class="panel-title">3. Biology Lab: DNA Complement &amp; mRNA Transcription</div>
-      <div class="row" style="margin-bottom:6px">
+      <div class="row" style="margin-bottom:6px;flex-wrap:wrap">
         <input id="bioDna" placeholder="DNA template (A,T,C,G)" value="TACGGTATGCAT" style="flex:1" />
         <button id="bioBtn" class="primary" type="button">Transcribe</button>
       </div>
@@ -1034,7 +1056,7 @@ function renderTimerDrawer() {
         <button id="pomoResetBtn" type="button">Reset</button>
       </div>
     </div>
-    <div class="row">
+    <div class="row" style="flex-wrap:wrap">
       <button id="pomoFocusBtn" type="button">25m Focus</button>
       <button id="pomoShortBtn" type="button">5m Break</button>
       <button id="pomoLongBtn" type="button">15m Long</button>

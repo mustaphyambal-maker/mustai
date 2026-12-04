@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#0b1120" />
+  <meta name="theme-color" content="#090e1a" />
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="style.css" />
   <title>mustAi</title>
@@ -12,10 +12,13 @@
   <header class="topbar">
     <div class="brand-row">
       <div class="brand">
-        <span class="brand-dot"></span>
-        <h1>mustAi</h1>
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div>
+          <h1>mustAi</h1>
+          <p class="subtitle">Engineering &amp; Science Studio</p>
+        </div>
       </div>
-      <select id="mode" aria-label="AI Mode">
+      <select id="mode" class="mode-select" aria-label="AI Mode">
         <option value="default">General</option>
         <option value="tutor">Concept Tutor</option>
         <option value="coder">Software Architect</option>
@@ -28,7 +31,7 @@
       </select>
     </div>
 
-    <nav class="tool-strip" aria-label="Workspaces">
+    <nav class="tool-strip" aria-label="Labs and Tools">
       <button id="btnChats" type="button">Chats</button>
       <button id="btnCode" type="button">CodeRun</button>
       <button id="btnCompEng" type="button">CompEng</button>
@@ -37,12 +40,12 @@
       <button id="btnNotes" type="button">Notes</button>
       <button id="btnTimer" type="button">Timer</button>
       <button id="btnPersona" type="button">Persona</button>
-      <button id="btnKeys" type="button" class="accent-btn">Keys</button>
+      <button id="btnKeys" type="button" class="pill-accent">API Keys</button>
     </nav>
   </header>
 
   <div id="status" class="status-bar">
-    <span id="netState">Checking...</span>
+    <span id="netState" class="status-pill">Checking...</span>
     <span id="estTokens">~0 tok</span>
     <span id="queueCount">Queue: 0</span>
   </div>
@@ -70,7 +73,7 @@
         +File
         <input id="fileInput" type="file" accept="image/*,.txt,.md,.csv,.json,.js,.py,.c,.cpp,.h,.v,.sv,.html,.css,.sh" hidden />
       </label>
-      <textarea id="prompt" placeholder="Ask mustAi anything, build code, or plan hardware..."></textarea>
+      <textarea id="prompt" rows="2" placeholder="Ask mustAi anything..."></textarea>
       <button id="btnSend" class="primary send-btn" type="button">Send</button>
     </div>
     <div id="attachmentBar" class="attachment-bar"></div>

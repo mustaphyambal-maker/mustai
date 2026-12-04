@@ -1,4 +1,4 @@
-const CACHE = 'mustai-cache-v13';
+const CACHE = 'mustai-cache-v15';
 const ASSETS = ['./', './index.html', './style.css', './app.js', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (e) => {

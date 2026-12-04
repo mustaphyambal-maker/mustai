@@ -4,9 +4,18 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-const DOM_WINDOW_SIZE = 35;
-const MAX_HISTORY_TURNS = 8;
-const MAX_SNIPPET_CHARS = 10000;
+// Low-RAM settings for 1 GB RAM Android 9 + smooth quota pacing
+const DOM_WINDOW_SIZE = 30;
+const MAX_HISTORY_TURNS = 6;
+const CHUNK_SIZE_CHARS = 7000;
+const MAX_FILES_PER_BATCH = 60;
+const BATCH_PAUSE_MS = 1200;
+
+const SKIP_DIRS = ['node_modules/', '.git/', 'dist/', 'build/', '__pycache__/'];
+const TEXT_EXTS = new Set([
+  'txt', 'md', 'csv', 'json', 'js', 'ts', 'jsx', 'tsx', 'py', 'html', 'css',
+  'sh', 'c', 'cpp', 'h', 'hpp', 'java', 'xml', 'yaml', 'yml', 'sql', 'ini', 'toml', 'log'
+]);
 
 const MODES = {
   default: 'You are mustAi, a sharp, clear, helpful AI assistant. Structure answers cleanly with Markdown.',
@@ -15,24 +24,29 @@ const MODES = {
   critic: 'Examine claims, arguments, or code carefully—point out weak spots, edge cases, and stronger alternatives.'
 };
 
-const GEMINI_MODELS = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen'];
 
 const STARTERS = [
-  'Explain how a topic works clearly',
-  'Review or debug code',
-  'Plan a practical project step by step',
-  'Compare two options and trade-offs'
+  'Summarize selected files or folder',
+  'Find bugs or issues across these files',
+  'Explain a concept step by step',
+  'Plan a practical build'
 ];
 
 let db;
 let chats = [];
 let currentChatId = null;
 let showAllInChat = false;
-let pendingAttachment = null;
-let isSending = false;
+let selectedFiles = [];
+let isBusy = false;
 let deferredInstallPrompt = null;
 
-let keys = JSON.parse(localStorage.getItem('mustai_keys') || '{}');
+// Multiple Gemini API keys + active index
+let geminiKeys = JSON.parse(localStorage.getItem('mustai_gemini_keys') || '[]');
+let activeKeyIdx = Number(localStorage.getItem('mustai_active_key_idx') || '0');
+if (!Array.isArray(geminiKeys)) geminiKeys = [];
+if (activeKeyIdx < 0 || activeKeyIdx >= geminiKeys.length) activeKeyIdx = 0;
+
 let customPersona = localStorage.getItem('mustai_custom_persona') || 'Be clear, direct, thoughtful, and practical.';
 let webSearchEnabled = localStorage.getItem('mustai_web_search') === '1';
 
@@ -51,7 +65,7 @@ openReq.onsuccess = (e) => {
   db = e.target.result;
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   loadChats();
-  updateQueueCount();
+  updateBatchStatus('Batch: idle');
 };
 
 function store(name, mode = 'readonly') {
@@ -96,10 +110,24 @@ function activeChat() {
   return chats.find((c) => c.id === currentChatId);
 }
 
-function updateSearchBadge() {
-  const el = document.getElementById('searchStatus');
-  el.textContent = webSearchEnabled ? 'Search: On' : 'Search: Off';
-  el.classList.toggle('on', webSearchEnabled);
+function updateKeyStatus() {
+  const el = document.getElementById('keyStatus');
+  if (!geminiKeys.length) {
+    el.textContent = 'Keys: 0';
+    return;
+  }
+  if (activeKeyIdx >= geminiKeys.length) activeKeyIdx = 0;
+  el.textContent = `Key #${activeKeyIdx + 1}/${geminiKeys.length}`;
+}
+
+function updateBatchStatus(text) {
+  document.getElementById('batchStatus').textContent = text;
+}
+
+function maskKey(k) {
+  const s = String(k || '').trim();
+  if (s.length <= 8) return '****';
+  return `${s.slice(0, 4)}...${s.slice(-4)}`;
 }
 
 function esc(s) {
@@ -164,7 +192,7 @@ function renderChat() {
     hero.className = 'welcome-box';
     hero.innerHTML = `
       <h2>How can I help?</h2>
-      <p>Ask a question, attach an image or file, or tap <strong>&#9776;</strong> for chats, web search, and API keys.</p>`;
+      <p>Use <strong>+Files</strong> or <strong>+Folder</strong> for multi-file or folder tasks, or tap <strong>&#9776;</strong> to switch Gemini keys and chats.</p>`;
     const grid = document.createElement('div');
     grid.className = 'chips';
     for (const s of STARTERS) {
@@ -210,7 +238,7 @@ function renderChat() {
         btn.onclick = () => copyText(decodeURIComponent(btn.dataset.code || ''), btn);
       });
     } else {
-      body.textContent = m.text + (m.fileName ? `\n[Attached: ${m.fileName}]` : '');
+      body.textContent = m.text + (m.fileName ? `\n[Files: ${m.fileName}]` : '');
     }
     el.appendChild(body);
 
@@ -288,30 +316,98 @@ function speakText(text) {
   window.speechSynthesis.speak(new SpeechSynthesisUtterance(plain.slice(0, 1200)));
 }
 
-document.getElementById('fileInput').addEventListener('change', (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  if (file.size > 2 * 1024 * 1024) {
-    document.getElementById('attachmentBar').textContent = 'File must be 2 MB or smaller.';
+function handlePickedFiles(fileList) {
+  const bar = document.getElementById('selectionBar');
+  const rawArr = Array.from(fileList || []);
+  if (!rawArr.length) return;
+
+  const filtered = rawArr.filter((f) => {
+    const rel = (f.webkitRelativePath || f.name || '').toLowerCase();
+    if (SKIP_DIRS.some((d) => rel.includes(d))) return false;
+    return f.size <= 3 * 1024 * 1024;
+  }).slice(0, MAX_FILES_PER_BATCH);
+
+  selectedFiles = filtered;
+  if (!selectedFiles.length) {
+    bar.textContent = 'No supported files under 3 MB found.';
     return;
   }
-  const reader = new FileReader();
-  if (file.type.startsWith('image/')) {
-    reader.onload = () => {
-      const base64 = String(reader.result).split(',')[1];
-      pendingAttachment = { name: file.name, mimeType: file.type, base64, textSnippet: '' };
-      document.getElementById('attachmentBar').textContent = `Image attached: ${file.name}`;
-    };
-    reader.readAsDataURL(file);
-  } else {
-    reader.onload = () => {
-      const snippet = String(reader.result).slice(0, MAX_SNIPPET_CHARS);
-      pendingAttachment = { name: file.name, mimeType: 'text/plain', base64: null, textSnippet: snippet };
-      document.getElementById('attachmentBar').textContent = `File attached: ${file.name}`;
-    };
-    reader.readAsText(file);
+
+  const totalKb = Math.round(selectedFiles.reduce((acc, f) => acc + f.size, 0) / 1024);
+  bar.innerHTML = `<span>Selected: ${selectedFiles.length} file(s) (~${totalKb} KB)</span><button id="clearSelBtn" class="mini-btn" type="button">Clear</button>`;
+  document.getElementById('clearSelBtn').onclick = () => {
+    selectedFiles = [];
+    document.getElementById('filesInput').value = '';
+    document.getElementById('folderInput').value = '';
+    bar.textContent = '';
+  };
+}
+
+document.getElementById('filesInput').addEventListener('change', (e) => handlePickedFiles(e.target.files));
+document.getElementById('folderInput').addEventListener('change', (e) => handlePickedFiles(e.target.files));
+
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.onerror = reject;
+    r.readAsDataURL(file);
+  });
+}
+
+function readFileAsText(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.onerror = reject;
+    r.readAsText(file);
+  });
+}
+
+function splitTextChunks(text, size) {
+  const chunks = [];
+  for (let i = 0; i < text.length; i += size) {
+    chunks.push(text.slice(i, i + size));
   }
-});
+  return chunks.length ? chunks : [''];
+}
+
+async function buildBatchJobs(files, instruction) {
+  const jobs = [];
+  for (const f of files) {
+    const labelName = f.webkitRelativePath || f.name;
+    if (f.type.startsWith('image/')) {
+      const dataUrl = await readFileAsDataUrl(f);
+      const base64 = dataUrl.split(',')[1] || '';
+      jobs.push({
+        label: labelName,
+        text: `${instruction}\n\nAnalyze image: ${labelName}`,
+        imagePart: base64 ? { mimeType: f.type, base64 } : null
+      });
+    } else {
+      const ext = (f.name.split('.').pop() || '').toLowerCase();
+      if (!f.type.startsWith('text/') && !TEXT_EXTS.has(ext)) {
+        jobs.push({
+          label: labelName,
+          text: `${instruction}\n\n[Skipped binary/unrecognized file: ${labelName}, ${f.size} bytes]`,
+          imagePart: null
+        });
+        continue;
+      }
+      const text = await readFileAsText(f);
+      const parts = splitTextChunks(text, CHUNK_SIZE_CHARS);
+      parts.forEach((part, idx) => {
+        const partTag = parts.length > 1 ? ` (part ${idx + 1}/${parts.length})` : '';
+        jobs.push({
+          label: `${labelName}${partTag}`,
+          text: `${instruction}\n\n--- File: ${labelName}${partTag} ---\n${part}`,
+          imagePart: null
+        });
+      });
+    }
+  }
+  return jobs;
+}
 
 function resolveSystemPrompt(mode) {
   if (mode === 'custom') return customPersona || MODES.default;
@@ -330,50 +426,88 @@ function saveChatNow(chat) {
   });
 }
 
+function sleep(ms) {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
 async function sendMessage() {
-  if (isSending) return;
+  if (isBusy) return;
   const input = document.getElementById('prompt');
   const raw = input.value.trim();
-  if (!raw && !pendingAttachment) return;
+  const filesToRun = [...selectedFiles];
+  if (!raw && !filesToRun.length) return;
 
   const chat = activeChat();
   if (!chat) return;
 
   const mode = document.getElementById('mode').value;
-  const attachment = pendingAttachment;
-  const combinedText = attachment && attachment.textSnippet
-    ? `${raw || 'Analyze this file:'}\n\n--- ${attachment.name} ---\n${attachment.textSnippet}`
-    : (raw || 'Describe this image.');
+  const instruction = raw || 'Analyze and summarize these files carefully.';
 
-  isSending = true;
+  isBusy = true;
   document.getElementById('btnSend').disabled = true;
 
   input.value = '';
   input.style.height = 'auto';
-  pendingAttachment = null;
-  document.getElementById('fileInput').value = '';
-  document.getElementById('attachmentBar').textContent = '';
+  selectedFiles = [];
+  document.getElementById('filesInput').value = '';
+  document.getElementById('folderInput').value = '';
+  document.getElementById('selectionBar').textContent = '';
 
   if (chat.messages.length === 0) {
-    chat.title = (raw || attachment.name).slice(0, 32);
+    chat.title = (raw || `${filesToRun.length} files`).slice(0, 32);
   }
 
-  const priorHistory = chat.messages.slice(-MAX_HISTORY_TURNS).map((m) => ({
-    role: m.role === 'user' ? 'user' : 'assistant',
-    content: m.text
-  }));
+  const summaryNames = filesToRun.map((f) => f.webkitRelativePath || f.name);
+  const displayFileMeta = summaryNames.length
+    ? (summaryNames.length <= 3 ? summaryNames.join(', ') : `${summaryNames.slice(0, 2).join(', ')} +${summaryNames.length - 2} more`)
+    : null;
 
   try {
+    if (!filesToRun.length) {
+      const priorHistory = chat.messages.slice(-MAX_HISTORY_TURNS).map((m) => ({
+        role: m.role === 'user' ? 'user' : 'assistant',
+        content: m.text
+      }));
+
+      if (!navigator.onLine) {
+        chat.messages.push({ role: 'user', text: instruction, ts: Date.now(), queued: true });
+        await saveChatNow(chat);
+        store('queue', 'readwrite').add({ chatId: chat.id, text: instruction, mode });
+        renderChat();
+        updateQueueCount();
+        return;
+      }
+
+      chat.messages.push({ role: 'user', text: instruction, ts: Date.now() });
+      await saveChatNow(chat);
+      renderChat();
+
+      const res = await requestWithKeyPool(priorHistory, instruction, resolveSystemPrompt(mode), null);
+      chat.messages.push({
+        role: 'ai',
+        text: res.ok ? res.text : res.error,
+        provider: res.ok ? res.label : 'System',
+        ts: Date.now()
+      });
+      await saveChatNow(chat);
+      renderChat();
+      return;
+    }
+
     if (!navigator.onLine) {
+      updateBatchStatus('Batch: queued offline');
       chat.messages.push({
         role: 'user',
-        text: raw || `Analyze ${attachment.name}`,
-        fileName: attachment ? attachment.name : null,
+        text: instruction,
+        fileName: displayFileMeta,
         ts: Date.now(),
         queued: true
       });
       await saveChatNow(chat);
-      store('queue', 'readwrite').add({ chatId: chat.id, text: combinedText, mode });
+      const jobs = await buildBatchJobs(filesToRun, instruction);
+      for (const j of jobs) {
+        store('queue', 'readwrite').add({ chatId: chat.id, text: j.text, mode });
+      }
       renderChat();
       updateQueueCount();
       return;
@@ -381,84 +515,80 @@ async function sendMessage() {
 
     chat.messages.push({
       role: 'user',
-      text: raw || `Analyze ${attachment.name}`,
-      fileName: attachment ? attachment.name : null,
+      text: instruction,
+      fileName: displayFileMeta,
       ts: Date.now()
     });
     await saveChatNow(chat);
     renderChat();
 
-    const res = await requestWithFallback(
-      priorHistory,
-      combinedText,
-      resolveSystemPrompt(mode),
-      attachment && attachment.base64 ? attachment : null
-    );
-
-    chat.messages.push({
-      role: 'ai',
-      text: res.ok ? res.text : res.error,
-      provider: res.ok ? res.label : 'System',
-      ts: Date.now()
-    });
-    await saveChatNow(chat);
-    renderChat();
+    const jobs = await buildBatchJobs(filesToRun, instruction);
+    for (let i = 0; i < jobs.length; i += 1) {
+      const job = jobs[i];
+      updateBatchStatus(`Batch: ${i + 1}/${jobs.length}`);
+      const res = await requestWithKeyPool([], job.text, resolveSystemPrompt(mode), job.imagePart);
+      const header = jobs.length > 1 ? `**${job.label}**\n\n` : '';
+      chat.messages.push({
+        role: 'ai',
+        text: header + (res.ok ? res.text : res.error),
+        provider: res.ok ? res.label : 'System',
+        ts: Date.now()
+      });
+      await saveChatNow(chat);
+      renderChat();
+      if (i < jobs.length - 1) await sleep(BATCH_PAUSE_MS);
+    }
+    updateBatchStatus('Batch: done');
   } finally {
-    isSending = false;
+    isBusy = false;
     document.getElementById('btnSend').disabled = false;
   }
 }
 
-async function requestWithFallback(priorHistory, promptText, sysInstruction, imagePart) {
+function getOrderedGeminiKeys() {
+  if (!geminiKeys.length) return [];
+  const ordered = [];
+  for (let offset = 0; offset < geminiKeys.length; offset += 1) {
+    const idx = (activeKeyIdx + offset) % geminiKeys.length;
+    ordered.push({ idx, key: geminiKeys[idx] });
+  }
+  return ordered;
+}
+
+async function requestWithKeyPool(priorHistory, promptText, sysInstruction, imagePart) {
+  const orderedKeys = getOrderedGeminiKeys();
+  if (!orderedKeys.length) {
+    return { ok: false, error: 'Tap **☰** → **API Keys** and add at least one Gemini API key.' };
+  }
+
   const history = [...priorHistory];
   if (!history.length || history[history.length - 1].content !== promptText) {
     history.push({ role: 'user', content: promptText });
   }
 
-  const attempts = [];
-  if (keys.gemini) {
+  const errors = [];
+  for (const entry of orderedKeys) {
     for (const model of GEMINI_MODELS) {
-      attempts.push({
-        label: `Gemini (${model})`,
-        run: () => callGemini(keys.gemini, model, sysInstruction, history, promptText, imagePart, webSearchEnabled)
-      });
-    }
-  }
-  if (keys.groq && !imagePart) {
-    attempts.push({
-      label: 'Groq',
-      run: () => callOpenAICompat('https://api.groq.com/openai/v1/chat/completions', keys.groq, 'openai/gpt-oss-120b', sysInstruction, history)
-    });
-  }
-  if (keys.openrouter && !imagePart) {
-    attempts.push({
-      label: 'OpenRouter',
-      run: () => callOpenAICompat('https://openrouter.ai/api/v1/chat/completions', keys.openrouter, 'openrouter/free', sysInstruction, history)
-    });
-  }
-  if (keys.mistral && !imagePart) {
-    attempts.push({
-      label: 'Mistral',
-      run: () => callOpenAICompat('https://api.mistral.ai/v1/chat/completions', keys.mistral, 'mistral-small-latest', sysInstruction, history)
-    });
-  }
-
-  if (!attempts.length) {
-    return { ok: false, error: 'Tap **☰** → **API Keys** and add your Gemini API key to start.' };
-  }
-
-  let lastErr = '';
-  for (const step of attempts) {
-    try {
-      const text = await step.run();
-      return { ok: true, text, label: step.label };
-    } catch (err) {
-      lastErr = err.message || String(err);
-      console.warn(`${step.label} failed:`, lastErr);
+      try {
+        const text = await callGemini(entry.key, model, sysInstruction, history, promptText, imagePart, webSearchEnabled);
+        activeKeyIdx = entry.idx;
+        localStorage.setItem('mustai_active_key_idx', String(activeKeyIdx));
+        updateKeyStatus();
+        return { ok: true, text, label: `Gemini Key #${entry.idx + 1} • ${model}` };
+      } catch (err) {
+        const msg = err.message || String(err);
+        errors.push(`Key #${entry.idx + 1} (${model}): ${msg}`);
+        if (msg.includes('HTTP 429')) {
+          break; // Move immediately to the next Gemini key in the pool
+        }
+      }
     }
   }
 
-  return { ok: false, error: `Request failed (${lastErr || 'check API key or quota'}).` };
+  return {
+    ok: false,
+    error: `All saved Gemini keys hit rate limits or errors.\n\n${errors.slice(-4).join(' | ')}`
+  };
 }
 
 async function callGemini(apiKey, model, sysInstruction, history, latestText, imagePart, useSearch) {
@@ -497,45 +627,27 @@ async function callGemini(apiKey, model, sysInstruction, history, latestText, im
     throw new Error(detail);
   }
   const data = await res.json();
-  const candidate = data.candidates?.[0];
-  const text = candidate?.content?.parts?.map((p) => p.text || '').join('').trim();
-  if (!text) throw new Error('Empty response');
-  return text;
-}
-
-async function callOpenAICompat(url, apiKey, model, sysInstruction, history) {
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${apiKey}`
-    },
-    body: JSON.stringify({
-      model,
-      messages: [{ role: 'system', content: sysInstruction }, ...history]
-    })
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const data = await res.json();
-  const text = data.choices?.[0]?.message?.content;
+  const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('').trim();
   if (!text) throw new Error('Empty response');
   return text;
 }
 
 function syncQueue() {
-  if (!navigator.onLine || isSending) return;
+  if (!navigator.onLine || isBusy) return;
   store('queue', 'readwrite').getAll().onsuccess = async (e) => {
     const items = e.target.result || [];
     if (!items.length) return;
     store('queue', 'readwrite').clear();
     updateQueueCount();
-    isSending = true;
+    isBusy = true;
     try {
-      for (const item of items) {
+      for (let i = 0; i < items.length; i += 1) {
+        const item = items[i];
+        updateBatchStatus(`Sync: ${i + 1}/${items.length}`);
         const chat = chats.find((c) => c.id === item.chatId);
         if (chat) {
           chat.messages.forEach((m) => { if (m.queued) m.queued = false; });
-          const res = await requestWithFallback([], item.text, resolveSystemPrompt(item.mode), null);
+          const res = await requestWithKeyPool([], item.text, resolveSystemPrompt(item.mode), null);
           chat.messages.push({
             role: 'ai',
             text: res.ok ? res.text : res.error,
@@ -544,17 +656,20 @@ function syncQueue() {
           });
           await saveChatNow(chat);
         }
+        if (i < items.length - 1) await sleep(BATCH_PAUSE_MS);
       }
+      updateBatchStatus('Batch: idle');
       renderChat();
     } finally {
-      isSending = false;
+      isBusy = false;
     }
   };
 }
 
 function updateQueueCount() {
   store('queue').count().onsuccess = (e) => {
-    document.getElementById('queueCount').textContent = `Queue: ${e.target.result}`;
+    const n = e.target.result;
+    if (n > 0) updateBatchStatus(`Queued: ${n}`);
   };
 }
 
@@ -584,27 +699,26 @@ function openDrawer(kind, forceOpen = false) {
         <div class="menu-grid">
           <button id="mNewChat" class="primary" type="button">+ New Chat</button>
           <button id="mChats" type="button">Chats (${chats.length})</button>
-          <button id="mSearchToggle" type="button">${webSearchEnabled ? 'Web Search: ON' : 'Web Search: OFF'}</button>
+          <button id="mKeys" type="button">Gemini Keys (${geminiKeys.length})</button>
+          <button id="mSearchToggle" type="button">${webSearchEnabled ? 'Search: ON' : 'Search: OFF'}</button>
           <button id="mRename" type="button">Rename Chat</button>
           <button id="mExport" type="button">Export .MD</button>
           <button id="mPersona" type="button">Custom Style</button>
-          <button id="mKeys" type="button">API Keys</button>
           <button id="mInstall" type="button">Download / Install</button>
         </div>
       </div>`;
     document.getElementById('closeMenuBtn').onclick = closeDrawer;
     document.getElementById('mNewChat').onclick = () => { createChat(); closeDrawer(); };
     document.getElementById('mChats').onclick = () => openDrawer('chats', true);
+    document.getElementById('mKeys').onclick = () => openDrawer('keys', true);
     document.getElementById('mSearchToggle').onclick = () => {
       webSearchEnabled = !webSearchEnabled;
       localStorage.setItem('mustai_web_search', webSearchEnabled ? '1' : '0');
-      updateSearchBadge();
       openDrawer('menu', true);
     };
     document.getElementById('mRename').onclick = () => { renameActiveChat(); closeDrawer(); };
     document.getElementById('mExport').onclick = () => exportMarkdown();
     document.getElementById('mPersona').onclick = () => openDrawer('persona', true);
-    document.getElementById('mKeys').onclick = () => openDrawer('keys', true);
     document.getElementById('mInstall').onclick = async () => {
       if (deferredInstallPrompt) {
         deferredInstallPrompt.prompt();
@@ -616,31 +730,7 @@ function openDrawer(kind, forceOpen = false) {
       }
     };
   } else if (kind === 'keys') {
-    drawer.innerHTML = `
-      <div class="panel">
-        <div class="panel-head">
-          <span class="panel-title">API Keys (saved on device)</span>
-          <button id="backBtn" class="mini-btn" type="button">Menu</button>
-        </div>
-        <div class="grid">
-          <input id="kGemini" placeholder="Gemini API Key" value="${esc(keys.gemini || '')}" />
-          <input id="kGroq" placeholder="Groq API Key (optional)" value="${esc(keys.groq || '')}" />
-          <input id="kOr" placeholder="OpenRouter API Key (optional)" value="${esc(keys.openrouter || '')}" />
-          <input id="kMistral" placeholder="Mistral API Key (optional)" value="${esc(keys.mistral || '')}" />
-          <button id="saveKeysBtn" class="primary" type="button">Save Keys</button>
-        </div>
-      </div>`;
-    document.getElementById('backBtn').onclick = () => openDrawer('menu', true);
-    document.getElementById('saveKeysBtn').onclick = () => {
-      keys = {
-        gemini: document.getElementById('kGemini').value.trim(),
-        groq: document.getElementById('kGroq').value.trim(),
-        openrouter: document.getElementById('kOr').value.trim(),
-        mistral: document.getElementById('kMistral').value.trim()
-      };
-      localStorage.setItem('mustai_keys', JSON.stringify(keys));
-      closeDrawer();
-    };
+    renderKeysDrawer();
   } else if (kind === 'persona') {
     drawer.innerHTML = `
       <div class="panel">
@@ -669,6 +759,64 @@ function openDrawer(kind, forceOpen = false) {
     document.getElementById('backBtn').onclick = () => openDrawer('menu', true);
     renderChatRows();
   }
+}
+
+function renderKeysDrawer() {
+  const drawer = document.getElementById('drawer');
+  const rowsHtml = geminiKeys.length
+    ? geminiKeys.map((k, i) => `
+        <div class="key-row">
+          <span class="key-label ${i === activeKeyIdx ? 'active-tag' : ''}">${i === activeKeyIdx ? '● ' : ''}Key #${i + 1}: ${esc(maskKey(k))}</span>
+          <button type="button" class="mini-btn use-key-btn" data-idx="${i}">Use</button>
+          <button type="button" class="mini-btn del-key-btn" data-idx="${i}">Remove</button>
+        </div>`).join('')
+    : '<p style="font-size:12.5px;color:#8b9bb4;margin-bottom:8px">No Gemini keys saved yet. Add keys from different projects to switch when one hits quota.</p>';
+
+  drawer.innerHTML = `
+    <div class="panel">
+      <div class="panel-head">
+        <span class="panel-title">Gemini Key Switcher</span>
+        <button id="backBtn" class="mini-btn" type="button">Menu</button>
+      </div>
+      <div class="grid" style="margin-bottom:10px">
+        <input id="newGeminiKey" placeholder="Paste a Gemini API key..." />
+        <button id="addKeyBtn" class="primary" type="button">Add Key</button>
+      </div>
+      <div>${rowsHtml}</div>
+    </div>`;
+
+  document.getElementById('backBtn').onclick = () => openDrawer('menu', true);
+  document.getElementById('addKeyBtn').onclick = () => {
+    const val = document.getElementById('newGeminiKey').value.trim();
+    if (!val) return;
+    geminiKeys.push(val);
+    activeKeyIdx = geminiKeys.length - 1;
+    localStorage.setItem('mustai_gemini_keys', JSON.stringify(geminiKeys));
+    localStorage.setItem('mustai_active_key_idx', String(activeKeyIdx));
+    updateKeyStatus();
+    renderKeysDrawer();
+  };
+
+  drawer.querySelectorAll('.use-key-btn').forEach((btn) => {
+    btn.onclick = () => {
+      activeKeyIdx = Number(btn.dataset.idx) || 0;
+      localStorage.setItem('mustai_active_key_idx', String(activeKeyIdx));
+      updateKeyStatus();
+      renderKeysDrawer();
+    };
+  });
+
+  drawer.querySelectorAll('.del-key-btn').forEach((btn) => {
+    btn.onclick = () => {
+      const idx = Number(btn.dataset.idx);
+      geminiKeys.splice(idx, 1);
+      if (activeKeyIdx >= geminiKeys.length) activeKeyIdx = 0;
+      localStorage.setItem('mustai_gemini_keys', JSON.stringify(geminiKeys));
+      localStorage.setItem('mustai_active_key_idx', String(activeKeyIdx));
+      updateKeyStatus();
+      renderKeysDrawer();
+    };
+  });
 }
 
 function renderChatRows() {
@@ -727,7 +875,7 @@ function exportMarkdown() {
 
 function syncNetStatus() {
   const online = navigator.onLine;
-  document.getElementById('netState').textContent = online ? 'Online' : 'Offline (Queued)';
+  document.getElementById('netState').textContent = online ? 'Online' : 'Offline';
   if (online && db) syncQueue();
 }
 
@@ -742,5 +890,5 @@ document.getElementById('btnSend').onclick = sendMessage;
 
 window.addEventListener('online', syncNetStatus);
 window.addEventListener('offline', syncNetStatus);
-updateSearchBadge();
+updateKeyStatus();
 syncNetStatus();

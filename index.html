@@ -35,8 +35,8 @@
 
   <div class="status-bar">
     <span id="netState" class="status-net">Checking...</span>
-    <span id="searchStatus" class="status-search">Search: Off</span>
-    <span id="queueCount">Queue: 0</span>
+    <span id="keyStatus" class="status-key">Keys: 0</span>
+    <span id="batchStatus">Batch: idle</span>
   </div>
 
   <section id="drawer" class="drawer" aria-live="polite"></section>
@@ -44,14 +44,18 @@
 
   <footer class="composer">
     <div class="input-row">
-      <label class="file-btn" title="Attach image or text/code file">
-        +
-        <input id="fileInput" type="file" accept="image/*,.txt,.md,.csv,.json,.js,.py,.html,.css" hidden />
+      <label class="file-btn" title="Pick multiple files">
+        +Files
+        <input id="filesInput" type="file" multiple accept="image/*,.txt,.md,.csv,.json,.js,.ts,.jsx,.tsx,.py,.html,.css,.sh,.c,.cpp,.h,.java,.xml,.yaml,.yml,.sql" hidden />
       </label>
-      <textarea id="prompt" rows="1" placeholder="Message mustAi..."></textarea>
+      <label class="file-btn" title="Pick an entire folder">
+        +Folder
+        <input id="folderInput" type="file" webkitdirectory directory multiple hidden />
+      </label>
+      <textarea id="prompt" rows="1" placeholder="Ask or instruct on selected files/folder..."></textarea>
       <button id="btnSend" class="primary send-btn" type="button">Send</button>
     </div>
-    <div id="attachmentBar" class="attachment-bar"></div>
+    <div id="selectionBar" class="selection-bar"></div>
   </footer>
 
   <script src="./app.js"></script>
